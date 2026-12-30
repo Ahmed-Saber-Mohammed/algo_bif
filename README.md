@@ -4,6 +4,8 @@ Finds where a short DNA sample fits in a longer reference and lists its substitu
 
 **Live page:** https://ahmed-saber-mohammed.github.io/algo_bif/
 
+**Full report:** [REPORT.md](REPORT.md) explains how it works and what every button does.
+
 **Run it locally:** download the repo and open `index.html` in a browser, keeping `align.js` beside it. Nothing to install, and it works offline.
 
 **Test it:** `node test.js`
