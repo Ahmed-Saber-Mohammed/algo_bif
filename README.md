@@ -4,13 +4,15 @@ Finds where a short DNA sample fits in a longer reference and lists its substitu
 
 **Live page:** https://ahmed-saber-mohammed.github.io/algo_bif/
 
-**Run it locally:** open `index.html` in a browser. Nothing to install, and it works offline.
+**Run it locally:** download the repo and open `index.html` in a browser, keeping `align.js` beside it. Nothing to install, and it works offline.
 
 **Test it:** `node test.js`
 
 | File | Contents |
 |---|---|
-| `index.html` | The whole project: algorithm (`<script id="algorithm">`), page, and full explanation ("How it works") |
-| `test.js` | Tests that algorithm on the lecture example, known mutations, and random cases checked against brute force |
+| `align.js` | The algorithm: fill the table, pick the best end, trace back, list mutations |
+| `index.html` | The page and the full explanation ("How it works") |
+| `test.js` | Tests `align.js` on the lecture example, known mutations, and random cases checked against brute force |
+| `algorithms.md` | Reference notes on every algorithm in the BIF 413 lectures |
 
 Time and memory are O(nm) for a sample of n letters and a reference of m letters. The page accepts up to 2,000 letters each and draws the table up to 3,000 cells.

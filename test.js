@@ -1,12 +1,6 @@
 // Run with: node test.js
 const assert = require("node:assert");
-const fs = require("node:fs");
-const path = require("node:path");
-
-// The algorithm lives in index.html; run that exact code here.
-const page = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
-const code = page.match(/<script id="algorithm">([\s\S]*?)<\/script>/)[1];
-const { findMutations, DEFAULT_SCORING } = new Function(code + "; return { findMutations, DEFAULT_SCORING };")();
+const { findMutations, DEFAULT_SCORING } = require("./align.js");
 
 // 1. Lecture 5, page 29: ACG in TTACGTT
 let r = findMutations("ACG", "TTACGTT");
