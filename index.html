@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutation finder</title>
+<style>
+:root {
+  --gel: #e9e6f2; --paper: #fbfaff; --ink: #211539; --soft: #5d5275; --line: #cbc4de;
+  --violet: #58308f; --path: #ffc93c; --mut: #c8144f;
+  --A: #14753c; --C: #1c56b8; --G: #33302b; --T: #b8281f;
+  --sans: "Avenir Next", "Segoe UI", "Noto Sans", sans-serif;
+  --display: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --mono: "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--gel); color: var(--ink); font: 17px/1.6 var(--sans); }
+main, header { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header { padding-top: 40px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(40px, 7vw, 68px); font-weight: 800; letter-spacing: -.01em; color: var(--violet); }
+h2 { font-size: 34px; font-weight: 700; margin-bottom: 8px; }
+h3 { font-size: 24px; font-weight: 700; margin: 40px 0 8px; }
+header p { max-width: 60ch; margin: 10px 0 28px; }
+.block { padding: 32px 0; }
+.block + .block { border-top: 1px solid var(--line); }
+a { color: var(--violet); }
+label { font-weight: 600; display: block; }
+.hint { color: var(--soft); font-size: 15px; margin: 0 0 6px; }
+textarea, input, button { font: inherit; color: inherit; }
+textarea { width: 100%; font: 16px/1.5 var(--mono); padding: 10px 12px; background: var(--paper); border: 1px solid var(--soft); border-radius: 6px; resize: vertical; }
+.inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.presets { margin-bottom: 20px; }
+button { min-height: 40px; padding: 6px 14px; background: var(--paper); border: 1px solid var(--soft); border-radius: 6px; cursor: pointer; }
+button:hover { border-color: var(--violet); color: var(--violet); }
+button[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: #fff; }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+.scoring { margin-top: 16px; gap: 18px; }
+.scoring label { font-weight: 400; }
+.scoring input { width: 64px; margin-left: 6px; padding: 6px; font-family: var(--mono); background: var(--paper); border: 1px solid var(--soft); border-radius: 6px; }
+#error { color: var(--mut); font-weight: 600; margin: 12px 0 0; }
+#error:empty { display: none; }
+.hide { display: none; }
+#verdict { max-width: 64ch; margin: 0 0 20px; }
+.scroll { overflow-x: auto; }
+.strand { display: inline-grid; grid-auto-flow: column; grid-template-rows: 18px 32px 20px 32px; font-family: var(--mono); background: var(--paper); padding: 12px 16px; border-radius: 6px; min-width: 100%; justify-content: start; }
+.strand span { width: 24px; text-align: center; line-height: 32px; font-size: 18px; font-weight: 600; }
+.strand .pos, .strand .link { font-size: 12px; line-height: 18px; color: var(--soft); font-weight: 400; white-space: nowrap; }
+.strand .name { width: 92px; text-align: left; font: 600 14px/32px var(--sans); }
+.strand .bad { background: var(--mut); color: #fff; }
+.strand .outside { opacity: .5; font-weight: 400; }
+.b-A { color: var(--A); } .b-C { color: var(--C); } .b-G { color: var(--G); } .b-T { color: var(--T); }
+table.list { border-collapse: collapse; width: 100%; margin-top: 20px; }
+.list th, .list td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.list .code { font-family: var(--mono); font-weight: 600; }
+.list .code.mut { color: var(--mut); }
+.player { margin: 16px 0; }
+.player input { flex: 1 1 200px; accent-color: var(--violet); min-height: 40px; }
+#calc { min-height: 116px; background: var(--ink); color: #fff; border-radius: 6px; padding: 14px 18px; margin-bottom: 14px; }
+#calc p { margin: 0; }
+#calc .opts { font: 15px/1.6 var(--mono); }
+#calc .win { color: var(--path); font-weight: 700; }
+.grid { max-height: 620px; overflow: auto; border-radius: 6px; background: var(--paper); }
+.dp { border-collapse: separate; border-spacing: 1px; font: 14px/1 var(--mono); }
+.dp th, .dp td { min-width: 34px; height: 30px; text-align: center; padding: 0; }
+.dp th { background: var(--paper); font-size: 16px; }
+.grid .dp thead th { position: sticky; top: 0; z-index: 2; }
+.grid .dp tbody th { position: sticky; left: 0; z-index: 1; }
+.grid .dp thead th:first-child { left: 0; z-index: 3; }
+.dp td { cursor: pointer; }
+.dp td.empty { color: transparent; background: none !important; }
+.dp td.path { background: var(--path) !important; font-weight: 700; }
+.dp td.from { box-shadow: inset 0 0 0 2px var(--soft); }
+.dp td.now { box-shadow: inset 0 0 0 3px var(--mut); }
+article p, article ul, article ol { max-width: 68ch; }
+article .scroll { margin: 16px 0; }
+article .dp td { cursor: default; }
+pre { background: var(--ink); color: #f3efff; padding: 16px 20px; border-radius: 6px; overflow-x: auto; font: 15px/1.6 var(--mono); }
+code { font-family: var(--mono); font-size: .92em; }
+footer { padding: 24px 0 56px; color: var(--soft); font-size: 15px; }
+@media (max-width: 720px) { .inputs { grid-template-columns: 1fr; } main, header { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mutation finder</h1>
+  <p>Give it a reference DNA sequence and a shorter sample. It finds where the sample belongs, then lists every letter that was changed, added or lost. <a href="#explained">How it works</a></p>
+</header>
+<main>
+  <section class="block" aria-label="Sequences">
+    <div class="row presets" id="presets" role="group" aria-label="Examples"></div>
+    <div class="inputs">
+      <div>
+        <label for="reference">Reference</label>
+        <p class="hint" id="refHint">The long, known sequence. A, C, G and T only.</p>
+        <textarea id="reference" rows="3" spellcheck="false" aria-describedby="refHint"></textarea>
+      </div>
+      <div>
+        <label for="sample">Sample</label>
+        <p class="hint" id="samHint">The short piece to look for. It may contain mutations.</p>
+        <textarea id="sample" rows="3" spellcheck="false" aria-describedby="samHint"></textarea>
+      </div>
+    </div>
+    <div class="row scoring">
+      <label>Match <input id="match" type="number" step="1" min="1" max="20"></label>
+      <label>Mismatch <input id="mismatch" type="number" step="1" min="-20" max="-1"></label>
+      <label>Gap <input id="gap" type="number" step="1" min="-20" max="-1"></label>
+    </div>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <div id="results">
+    <section class="block">
+      <h2 id="headline"></h2>
+      <p id="verdict"></p>
+      <div class="scroll" id="alignment" tabindex="0" aria-label="Alignment of reference and sample"></div>
+      <div id="mutations"></div>
+    </section>
+
+    <section class="block">
+      <h2>Watch the table fill</h2>
+      <p class="hint">Each cell holds the best score so far. Press Play, or select a cell to see its sum. Arrow keys move between cells.</p>
+      <div id="tooBig" class="hide"><p>The table is hidden because it has more than 3,000 cells. The result above is still exact. Use shorter sequences to see the table.</p></div>
+      <div id="stepper">
+        <div class="row player">
+          <button id="play">Play</button>
+          <button id="back">Back</button>
+          <button id="next">Next</button>
+          <input id="slider" type="range" min="0" aria-label="Step">
+          <button id="end">Show result</button>
+        </div>
+        <div id="calc"></div>
+        <div class="grid" id="grid" tabindex="0" aria-label="Score table"></div>
+      </div>
+    </section>
+  </div>
+
+  <article class="block" id="explained">
+    <h2>How it works</h2>
+    <p>The method is called <b>fitting alignment</b> (or semilocal alignment). It is dynamic programming: solve small versions of the problem, store the answers, and build the full answer from them.</p>
+
+    <h3>The problem</h3>
+    <p>A lab reads a short piece of someone's DNA. We want to know where it sits in a known gene, and how it differs. Three kinds of small mutation can occur:</p>
+    <ul>
+      <li><b>Substitution:</b> one letter is replaced by another.</li>
+      <li><b>Insertion:</b> the sample has an extra letter.</li>
+      <li><b>Deletion:</b> the sample is missing a letter.</li>
+    </ul>
+
+    <h3>Why ordinary search is not enough</h3>
+    <p>Exact methods such as KMP need every letter to match, so a single mutation makes them report nothing. Counting mismatches position by position handles substitutions, but one inserted or deleted letter shifts everything after it. We need a method that can leave gaps.</p>
+
+    <h3>The score</h3>
+    <p>Write the sample under the reference, with gaps where needed, and add up the columns. With the default settings a match gives +1, and a mismatch or a gap gives −1. The best alignment is the one with the highest score.</p>
+
+    <h3>The table</h3>
+    <p>Rows are the sample's letters and columns are the reference's letters. Cell <code>S[i][j]</code> answers one question: what is the best score for the <b>first i letters of the sample</b>, ending at <b>position j of the reference</b>?</p>
+    <p>The last column of any alignment can only be one of three things, so each cell needs only three neighbours:</p>
+    <pre>S[i][j] = the largest of
+    S[i-1][j-1] + match or mismatch   diagonal: pair the two letters
+    S[i-1][j]   + gap                 from above: letter added in the sample
+    S[i][j-1]   + gap                 from the left: letter lost in the sample</pre>
+
+    <h3>The edges make it "fitting"</h3>
+    <ul>
+      <li><b>Top row is all 0.</b> The sample may start anywhere in the reference at no cost.</li>
+      <li><b>Left column is i × gap.</b> Every sample letter must be used, so skipping one costs.</li>
+      <li><b>The answer is the best cell in the last row.</b> The whole sample is used there, and the rest of the reference is free.</li>
+    </ul>
+
+    <h3>A small example</h3>
+    <p>Find <code>ACG</code> in <code>TTACGTT</code>, the example from Lecture 5. The best value in the last row is 3, under the G. Following the yellow cells back up shows that ACG fits at positions 3 to 5.</p>
+    <div class="scroll" id="smallTable"></div>
+    <p>Check one cell yourself: row A, column A. The letters match, so the diagonal gives 0 + 1 = 1. From above gives 0 − 1 = −1, and from the left gives −1 − 1 = −2. The largest is 1.</p>
+
+    <h3>Reading the mutations back</h3>
+    <p>Start at the best cell in the last row. At each cell, ask which neighbour produced its value and move there, until you reach the top row.</p>
+    <ul>
+      <li>Diagonal with equal letters: match.</li>
+      <li>Diagonal with different letters: substitution.</li>
+      <li>Up: insertion.</li>
+      <li>Left: deletion.</li>
+    </ul>
+    <p>If several neighbours fit, this program picks diagonal first, then up, then left. Neighbouring gaps are reported as one mutation.</p>
+
+    <h3>The whole algorithm</h3>
+    <pre>fill the top row with 0 and the left column with i × gap
+for each sample letter i:
+    for each reference letter j:
+        S[i][j] = max(diagonal, up, left)
+j = column of the largest value in the last row
+i = length of the sample
+while i > 0:
+    move to the neighbour that produced S[i][j]
+    record match, substitution, insertion or deletion</pre>
+
+    <h3>Why the answer is always the best one</h3>
+    <p>Take the best alignment for a cell and remove its last column. What remains must be the best alignment for the neighbour it came from. If it weren't, we could swap in a better one and beat the best score, which is impossible. Trying all three neighbours therefore never misses the best score.</p>
+
+    <h3>Cost</h3>
+    <p>For a sample of n letters and a reference of m letters there are n × m cells, each needing constant work. Time is O(nm) and memory is O(nm). <span id="cost"></span></p>
+    <p>That is fine for a gene, but not for a whole genome. Real read mappers first find short exact matches with an index, then run this kind of alignment only around them.</p>
+
+    <h3>Compared with its relatives</h3>
+    <div class="scroll"><table class="list">
+      <thead><tr><th>Method</th><th>Compares</th><th>Top row</th><th>Answer is</th></tr></thead>
+      <tbody>
+        <tr><td>Global (Needleman–Wunsch)</td><td>All of both sequences</td><td>j × gap</td><td>Bottom-right cell</td></tr>
+        <tr><td>Local (Smith–Waterman)</td><td>The best parts of both</td><td>0, and no cell goes below 0</td><td>Largest cell anywhere</td></tr>
+        <tr><td><b>Fitting (used here)</b></td><td>All of the sample, part of the reference</td><td>0</td><td>Largest cell in the last row</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Limits</h3>
+    <ul>
+      <li><b>It always returns something.</b> Even unrelated DNA has a "best" position. This page says "no convincing match" when under 80% of the alignment matches; that cut-off is a simple rule of thumb.</li>
+      <li><b>Some gaps have no single position.</b> Deleting one A from AAA looks the same whichever A was lost.</li>
+      <li><b>Mutations at the very ends of the sample are uncertain,</b> because little sequence is left to confirm them.</li>
+      <li><b>One strand only.</b> A sample read from the other strand must be reverse-complemented first.</li>
+      <li><b>It reports DNA changes, not their medical effect.</b> This is a teaching tool.</li>
+    </ul>
+  </article>
+  <footer>The beta-globin example uses the first 42 letters of the human HBB coding sequence. Positions count from 1 at the start of the reference you enter.</footer>
+</main>
+<script id="algorithm">
+// Fitting (semilocal) alignment: place ALL of `sample` in the best spot of `reference`.
+// Rows = sample letters, columns = reference letters.
+
+const DEFAULT_SCORING = { match: 1, mismatch: -1, gap: -1 };
+
+// Step 1: fill the table. S[i][j] = best score for the first i sample letters,
+// ending at reference position j, with a free start anywhere in the reference.
+function fillTable(sample, reference, sc = DEFAULT_SCORING) {
+  const n = sample.length, m = reference.length;
+  const S = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0)); // top row stays 0
+  for (let i = 1; i <= n; i++) {
+    S[i][0] = i * sc.gap; // sample letters may not be skipped for free
+    for (let j = 1; j <= m; j++) {
+      const c = candidates(S, sample, reference, i, j, sc);
+      S[i][j] = Math.max(c.diagonal, c.up, c.left);
+    }
+  }
+  return S;
+}
+
+// The three ways to reach cell (i, j), for i, j >= 1.
+function candidates(S, sample, reference, i, j, sc) {
+  const same = sample[i - 1] === reference[j - 1];
+  return {
+    same,
+    diagonal: S[i - 1][j - 1] + (same ? sc.match : sc.mismatch),
+    up: S[i - 1][j] + sc.gap,   // extra letter in the sample  = insertion
+    left: S[i][j - 1] + sc.gap, // letter missing in the sample = deletion
+  };
+}
+
+// Step 2: the answer is the largest value in the last row (leftmost if tied).
+function bestEnd(S) {
+  const last = S[S.length - 1];
+  const score = last.reduce((a, b) => Math.max(a, b));
+  return { score, column: last.indexOf(score), ties: last.filter(v => v === score).length };
+}
+
+// Step 3: walk back to the top row, preferring diagonal, then up, then left.
+function traceBack(S, sample, reference, endColumn, sc) {
+  let i = sample.length, j = endColumn;
+  const path = [[i, j]], columns = [];
+  while (i > 0) {
+    const c = j > 0 ? candidates(S, sample, reference, i, j, sc) : null;
+    if (c && S[i][j] === c.diagonal) {
+      columns.push({ type: c.same ? "match" : "substitution", ref: reference[j - 1], alt: sample[i - 1], pos: j });
+      i--; j--;
+    } else if (!c || S[i][j] === c.up) {
+      columns.push({ type: "insertion", ref: "-", alt: sample[i - 1], pos: j }); // sits after position j
+      i--;
+    } else {
+      columns.push({ type: "deletion", ref: reference[j - 1], alt: "-", pos: j });
+      j--;
+    }
+    path.push([i, j]);
+  }
+  return { path, columns: columns.reverse(), startColumn: j };
+}
+
+// Step 4: turn alignment columns into a list of mutations; neighbouring gaps become one event.
+function listMutations(columns) {
+  const out = [];
+  let previous = null;
+  for (const c of columns) {
+    if (c.type !== "match") {
+      if (previous && previous.type === c.type && c.type !== "substitution") {
+        const e = out[out.length - 1];
+        if (c.type === "insertion") e.alt += c.alt;
+        else { e.ref += c.ref; e.end = c.pos; }
+      } else {
+        out.push({
+          type: c.type, start: c.pos, end: c.pos,
+          ref: c.type === "insertion" ? "" : c.ref,
+          alt: c.type === "deletion" ? "" : c.alt,
+        });
+      }
+    }
+    previous = c;
+  }
+  return out;
+}
+
+function findMutations(sample, reference, sc = DEFAULT_SCORING) {
+  const S = fillTable(sample, reference, sc);
+  const end = bestEnd(S);
+  const { path, columns, startColumn } = traceBack(S, sample, reference, end.column, sc);
+  const matches = columns.filter(c => c.type === "match").length;
+  return {
+    S, path, columns, score: end.score, ties: end.ties,
+    regionStart: startColumn + 1, regionEnd: end.column, // counted from 1, inclusive
+    mutations: listMutations(columns),
+    differences: columns.length - matches,
+    identity: matches / columns.length,
+  };
+}
+</script>
+<script id="page">
+const $ = id => document.getElementById(id);
+const HBB = "ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCC";
+const PRESETS = [
+  { name: "Sickle-cell change", ref: HBB, sample: "CTGACTCCTGTGGAGAAG",
+    note: "This A→T change in the beta-globin gene is the one that causes sickle-cell disease." },
+  { name: "Letter added", ref: HBB, sample: "CTGACTCCTGACGGAGAAG" },
+  { name: "Letter lost", ref: HBB, sample: "CTGACTCCTGGGAGAAG" },
+  { name: "Several mutations", ref: HBB, sample: "GTGCATCTGTCTCCTGAGAGAAGTCATGCC" },
+  { name: "No mutation", ref: HBB, sample: "GAGGAGAAGTCT" },
+  { name: "Unrelated DNA", ref: HBB, sample: "TATATAAATCGATATA" },
+  { name: "Lecture 5 example", ref: "TTACGTT", sample: "ACG" },
+];
+const MAX_LETTERS = 2000, MAX_SHOWN = 3000, MIN_IDENTITY = 0.8;
+let state = null, step = 0, timer = null, cells = [];
+
+const base = ch => `<span class="b-${ch}">${ch}</span>`;
+const num = v => String(v).replace("-", "−");
+const signed = v => (v < 0 ? "− " + -v : "+ " + v);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function read() {
+  const clean = id => $(id).value.toUpperCase().replace(/\s/g, "");
+  const ref = clean("reference"), sample = clean("sample");
+  for (const [name, s] of [["reference", ref], ["sample", sample]]) {
+    if (!s) return { error: `Enter a ${name} sequence.` };
+    const bad = s.match(/[^ACGT]/);
+    if (bad) return { error: `The ${name} contains “${bad[0]}”. Use only A, C, G and T.` };
+    if (s.length > MAX_LETTERS) return { error: `The ${name} has ${s.length} letters. The limit is ${MAX_LETTERS}.` };
+  }
+  const sc = {};
+  for (const k of ["match", "mismatch", "gap"]) {
+    sc[k] = $(k).value === "" ? NaN : Number($(k).value);
+    if (!Number.isInteger(sc[k]) || Math.abs(sc[k]) > 20) return { error: `Set ${k} to a whole number between −20 and 20.` };
+  }
+  if (sc.match < 1 || sc.mismatch > -1 || sc.gap > -1) return { error: "Match must be above 0. Mismatch and gap must be below 0." };
+  return { ref, sample, sc };
+}
+
+function update() {
+  stop();
+  const input = read();
+  $("error").textContent = input.error || "";
+  $("results").classList.toggle("hide", !!input.error);
+  let active = null;
+  PRESETS.forEach((p, i) => {
+    const on = p.ref === input.ref && p.sample === input.sample;
+    if (on) active = p;
+    $("presets").children[i].setAttribute("aria-pressed", on);
+  });
+  if (input.error) return;
+  state = { ...input, ...findMutations(input.sample, input.ref, input.sc) };
+  showResult(active);
+  const n = state.sample.length, m = state.ref.length;
+  $("cost").textContent = `The sequences above need ${n} × ${m} = ${(n * m).toLocaleString("en")} cells.`;
+  const big = n * m > MAX_SHOWN;
+  $("tooBig").classList.toggle("hide", !big);
+  $("stepper").classList.toggle("hide", big);
+  if (big) return;
+  $("grid").innerHTML = tableHTML(state);
+  cells = [...$("grid").querySelectorAll("tbody tr")].map(tr => [...tr.querySelectorAll("td")]);
+  state.total = n * m + state.path.length;
+  $("slider").max = state.total;
+  go(state.total, false);
+}
+
+function showResult(preset) {
+  const r = state, found = r.identity >= MIN_IDENTITY, k = r.mutations.length;
+  const pct = Math.round(r.identity * 100);
+  $("headline").textContent = !found ? "No convincing match" : k ? `${plural(k, "mutation")} found` : "Exact match, no mutations";
+  const place = r.regionStart <= r.regionEnd ? `reference positions ${r.regionStart} to ${r.regionEnd}` : "no reference letters at all";
+  let text = found ? `The sample fits ${place}. ` : `The closest fit is ${place}, but the sample probably comes from somewhere else. `;
+  text += `Score ${num(r.score)}; ${pct}% of aligned letters match. `;
+  text += r.ref.includes(r.sample) ? "An exact search would find it too." : "An exact search finds nothing here.";
+  if (r.ties > 1) text += ` ${plural(r.ties - 1, "other end position")} scored equally well; the leftmost is shown.`;
+  if (preset && preset.note) text += " " + preset.note;
+  $("verdict").textContent = text;
+
+  // Alignment, with a little of the surrounding reference on each side.
+  const cols = [];
+  const flank = (from, to) => {
+    for (let p = Math.max(1, from); p <= Math.min(r.ref.length, to); p++) cols.push({ type: "outside", ref: r.ref[p - 1], alt: "", pos: p });
+  };
+  flank(r.regionStart - 6, r.regionStart - 1);
+  cols.push(...r.columns);
+  flank(r.regionEnd + 1, r.regionEnd + 6);
+  $("alignment").innerHTML = `<div class="strand"><span class="name"></span><span class="name">Reference</span><span class="name"></span><span class="name">Sample</span>` +
+    cols.map((c, i) => {
+      const bad = !["match", "outside"].includes(c.type) ? " bad" : "";
+      const label = c.type !== "insertion" && (i === 0 || c.pos % 5 === 0) ? c.pos : "";
+      return `<span class="pos">${label}</span><span class="b-${c.ref}${bad}${c.type === "outside" ? " outside" : ""}">${c.ref}</span>` +
+        `<span class="link">${c.type === "match" ? "|" : ""}</span><span class="b-${c.alt}${bad}">${c.alt}</span>`;
+    }).join("") + `</div>`;
+
+  const describe = {
+    substitution: m => [`${m.start}`, `${m.ref} → ${m.alt}`, `${m.ref} was replaced by ${m.alt}`],
+    insertion: m => [m.start ? `after ${m.start}` : "before 1", `+${m.alt}`, `${m.alt} was added`],
+    deletion: m => [m.start === m.end ? `${m.start}` : `${m.start}–${m.end}`, `−${m.ref}`, `${m.ref} was lost`],
+  };
+  $("mutations").innerHTML = !k || !found ? "" : `<div class="scroll"><table class="list"><thead><tr><th>Position</th><th>Change</th><th>Type</th><th>Meaning</th></tr></thead><tbody>` +
+    r.mutations.map(m => {
+      const [pos, code, words] = describe[m.type](m);
+      return `<tr><td>${pos}</td><td class="code mut">${code}</td><td>${m.type[0].toUpperCase() + m.type.slice(1)}</td><td>${words}</td></tr>`;
+    }).join("") + "</tbody></table></div>";
+}
+
+// Darker violet = higher score.
+function tableHTML({ S, ref, sample }, path = []) {
+  const flat = S.flat(), lo = flat.reduce((a, b) => Math.min(a, b)), hi = flat.reduce((a, b) => Math.max(a, b));
+  const onPath = new Set(path.map(p => p.join()));
+  return `<table class="dp"><thead><tr><th></th><th></th>${[...ref].map(c => `<th scope="col">${base(c)}</th>`).join("")}</tr></thead><tbody>` +
+    S.map((row, i) => `<tr><th scope="row">${i ? base(sample[i - 1]) : ""}</th>` + row.map((v, j) =>
+      `<td data-i="${i}" data-j="${j}"${onPath.has(i + "," + j) ? ' class="path"' : ""} style="background:rgba(88,48,143,${(0.04 + 0.42 * (v - lo) / (hi - lo || 1)).toFixed(3)})">${num(v)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+}
+
+// Steps 1..n*m fill cells row by row; the remaining steps walk the path back.
+function go(to, follow = true) {
+  step = Math.max(0, Math.min(state.total, to));
+  $("slider").value = step;
+  const n = state.sample.length, m = state.ref.length, filled = Math.min(step, n * m), walked = step - filled;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) cells[i][j].classList.toggle("empty", (i - 1) * m + j > filled);
+  state.path.forEach(([i, j], k) => cells[i][j].classList.toggle("path", k < walked));
+  if (walked) {
+    const at = state.path[walked - 1];
+    mark(at, follow);
+    if (step === state.total) explainEnd(); else explain(...at, true);
+  } else if (filled) {
+    const at = [Math.floor((filled - 1) / m) + 1, (filled - 1) % m + 1];
+    mark(at, follow); explain(...at);
+  } else {
+    mark(null);
+    $("calc").innerHTML = `<p>The edges are ready. The top row is 0 because the sample can start anywhere. The left column drops by ${-state.sc.gap} per row because every sample letter must be used.</p>`;
+  }
+}
+
+function mark(at, follow) {
+  $("grid").querySelectorAll(".now, .from").forEach(c => c.classList.remove("now", "from"));
+  state.at = at;
+  if (!at) return;
+  const [i, j] = at, cell = cells[i][j];
+  cell.classList.add("now");
+  if (i && j) for (const [a, b] of [[i - 1, j - 1], [i - 1, j], [i, j - 1]]) cells[a][b].classList.add("from");
+  if (follow) { // scroll only the table, never the page
+    const g = $("grid");
+    if (cell.offsetLeft < g.scrollLeft + 80 || cell.offsetLeft > g.scrollLeft + g.clientWidth - 80) g.scrollLeft = cell.offsetLeft - g.clientWidth / 2;
+    if (cell.offsetTop < g.scrollTop + 60 || cell.offsetTop > g.scrollTop + g.clientHeight - 60) g.scrollTop = cell.offsetTop - g.clientHeight / 2;
+  }
+}
+
+function explain(i, j, walking) {
+  const { S, sample, ref, sc } = state;
+  if (!i) return void ($("calc").innerHTML = `<p>Top row: always 0. The sample can start anywhere in the reference for free.</p>`);
+  if (!j) return void ($("calc").innerHTML = `<p>Left column: ${i} × (${num(sc.gap)}) = ${num(S[i][0])}. These sample letters have no reference letters beside them.</p>`);
+  const c = candidates(S, sample, ref, i, j, sc), v = S[i][j];
+  const winner = ["diagonal", "up", "left"].find(k => c[k] === v);
+  const line = (key, label, from, add) => `<span class="${key === winner ? "win" : ""}">${label} ${num(from)} ${signed(add)} = ${num(c[key])}${key === winner ? "  ← used" : ""}</span>`;
+  const why = { diagonal: c.same ? "a match" : "a substitution", up: "an insertion", left: "a deletion" }[winner];
+  $("calc").innerHTML = `<p>Sample ${sample[i - 1]} (letter ${i}) and reference ${ref[j - 1]} (position ${j}): ${c.same ? "same" : "different"} letters. ` +
+    `${walking ? `Walking back, this step is ${why}.` : `Best score: ${num(v)}.`}</p><div class="opts" style="white-space:pre">` +
+    [line("diagonal", "Diagonal ", S[i - 1][j - 1], c.same ? sc.match : sc.mismatch), line("up", "From above", S[i - 1][j], sc.gap), line("left", "From left ", S[i][j - 1], sc.gap)].join("\n") + "</div>";
+}
+
+function explainEnd() {
+  const [i, j] = state.path[0];
+  $("calc").innerHTML = `<p>Finished. The best value in the last row is <span class="win">${num(state.score)}</span>, at reference position ${j}. The yellow cells lead from there back to the top row: diagonal steps pair letters, upward steps are insertions, and sideways steps are deletions.</p>`;
+}
+
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function play() {
+  if (timer) return stop();
+  if (step >= state.total) go(0);
+  $("play").textContent = "Pause";
+  const fill = state.sample.length * state.ref.length, jump = Math.max(1, Math.ceil(fill / 90));
+  timer = setInterval(() => {
+    go(step < fill ? Math.min(fill, step + jump) : step + 1);
+    if (step >= state.total) stop();
+  }, 130);
+}
+function select(i, j, follow) { stop(); if (cells[i][j].classList.contains("empty")) return; mark([i, j], follow); explain(i, j); }
+
+$("play").onclick = play;
+$("back").onclick = () => { stop(); go(step - 1); };
+$("next").onclick = () => { stop(); go(step + 1); };
+$("end").onclick = () => { stop(); go(state.total); };
+$("slider").oninput = e => { stop(); go(+e.target.value); };
+$("grid").onclick = e => { const td = e.target.closest("td"); if (td) select(+td.dataset.i, +td.dataset.j); };
+$("grid").onkeydown = e => {
+  const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const [i, j] = state.at || [0, 0], a = i + d[0], b = j + d[1];
+  if (cells[a] && cells[a][b]) select(a, b, true);
+};
+PRESETS.forEach(p => {
+  const b = document.createElement("button");
+  b.textContent = p.name;
+  b.onclick = () => { $("reference").value = p.ref; $("sample").value = p.sample; update(); };
+  $("presets").append(b);
+});
+for (const id of ["reference", "sample", "match", "mismatch", "gap"]) $(id).addEventListener("input", update);
+for (const k in DEFAULT_SCORING) $(k).value = DEFAULT_SCORING[k];
+const small = findMutations("ACG", "TTACGTT");
+$("smallTable").innerHTML = tableHTML({ S: small.S, ref: "TTACGTT", sample: "ACG" }, small.path);
+$("presets").children[0].click();
+</script>
+</body>
+</html>
